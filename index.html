@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body, button, input, select, textarea {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    body {
+      background-color: #f1f5f9;
+      background-image: radial-gradient(at 0% 0%, #e0f2fe 0px, transparent 50%), radial-gradient(at 100% 0%, #ccfbf1 0px, transparent 50%);
+      min-height: 100vh;
+      transition: background-color 0.3s ease;
+    }
+    html.dark body {
+      background-color: #090d16;
+      background-image: radial-gradient(at 0% 0%, #0c4a6e 0px, transparent 45%), radial-gradient(at 100% 0%, #134e4a 0px, transparent 45%);
+    }
+    .section-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+    }
+    html.dark .section-card {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+    }
+    .btn-cool-hover {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .btn-cool-hover:hover {
+      transform: translateY(-1.5px);
+      box-shadow: 0 6px 16px -3px rgba(14, 165, 233, 0.35);
+    }
+    .btn-cool-hover:active {
+      transform: translateY(0) scale(0.98);
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-800 dark:text-slate-100 min-h-screen pb-12 transition-colors duration-200">
+
+  <!-- SECTION 1: Top Navigation & Control Bar (โทนสีกรมท่า-ฟ้าคราม) -->
+  <header class="bg-gradient-to-r from-slate-900 via-sky-950 to-cyan-950 text-white shadow-md sticky top-0 z-30 border-b border-sky-800/40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-2xl shrink-0">
+          💎
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-white">Expense Dashboard</h1>
+          <p class="text-xs text-sky-200/80">ระบบสรุปภาพรวมและจัดการบัญชีรายรับ-รายจ่าย</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <div class="relative flex-1 md:w-64">
+          <span class="absolute left-3 top-2.5 text-xs text-sky-300">🔑</span>
+          <input id="chatIdInput" type="text" placeholder="ระบุเลข Chat ID..."
+            onkeydown="if(event.key==='Enter') loadData()"
+            class="w-full bg-slate-800/80 text-white placeholder-slate-400 border border-sky-700/60 focus:border-cyan-400 focus:bg-slate-800 rounded-xl pl-8 pr-3 py-2 text-sm focus:outline-none transition" />
+        </div>
+        <button onclick="loadData()"
+          class="btn-cool-hover bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-slate-950 px-4 py-2 rounded-xl text-sm font-bold shadow-sm whitespace-nowrap cursor-pointer">
+          🔄 โหลดข้อมูล
+        </button>
+        <button type="button" onclick="toggleTheme()" id="themeToggleBtn" title="สลับโหมดสว่าง / มืด"
+          class="p-2 bg-slate-800/90 hover:bg-slate-700 border border-sky-700/50 rounded-xl text-sm transition shrink-0 cursor-pointer">
+          🌙
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 space-y-7">
+    
+    <!-- SECTION 2: แถบสรุปยอดการเงิน (แบ่ง 3 คอลัมน์เท่ากันชัดเจน) -->
+    <section aria-label="สรุปยอดรวม">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        
+        <!-- การ์ดที่ 1: รายรับรวม (สีเขียวน้ำทะเล Teal) -->
+        <div class="section-card rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col justify-between">
+          <div class="h-1.5 w-full bg-teal-500"></div>
+          <div class="p-5 flex items-center justify-between">
+            <div>
+              <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800">
+                รายรับรวม (Income)
+              </span>
+              <p id="totalIncome" class="text-2xl lg:text-3xl font-bold text-teal-600 dark:text-teal-400 mt-2.5">0.00 ฿</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/80 border border-teal-100 dark:border-teal-800/60 text-teal-600 dark:text-teal-400 flex items-center justify-center text-2xl shrink-0">
+              📥
+            </div>
+          </div>
+        </div>
+
+        <!-- การ์ดที่ 2: รายจ่ายรวม (สีน้ำเงินม่วง Indigo) -->
+        <div class="section-card rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col justify-between">
+          <div class="h-1.5 w-full bg-indigo-500"></div>
+          <div class="p-5 flex items-center justify-between">
+            <div>
+              <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800">
+                รายจ่ายรวม (Expense)
+              </span>
+              <p id="totalExpense" class="text-2xl lg:text-3xl font-bold text-indigo-600 dark:text-indigo-400 mt-2.5">0.00 ฿</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/80 border border-indigo-100 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-2xl shrink-0">
+              📤
+            </div>
+          </div>
+        </div>
+
+        <!-- การ์ดที่ 3: คงเหลือสุทธิ (สีฟ้าคราม Sky Blue) -->
+        <div class="section-card rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col justify-between">
+          <div class="h-1.5 w-full bg-sky-500"></div>
+          <div class="p-5 flex items-center justify-between">
+            <div>
+              <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800">
+                คงเหลือสุทธิ (Balance)
+              </span>
+              <p id="totalBalance" class="text-2xl lg:text-3xl font-bold text-slate-800 dark:text-white mt-2.5">0.00 ฿</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/80 border border-sky-100 dark:border-sky-800/60 text-sky-600 dark:text-sky-400 flex items-center justify-center text-2xl shrink-0">
+              💳
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- SECTION 3: พื้นที่กราฟและตารางรายการ (แบ่งสัดส่วน 4 : 8 คอลัมน์) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- ฝั่งซ้าย (4 คอลัมน์): กราฟสัดส่วนรายจ่าย -->
+      <div class="lg:col-span-4 section-card rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
+            สัดส่วนรายจ่ายตามหมวดหมู่
+          </h2>
+          <span class="text-[11px] font-medium text-slate-400">Chart</span>
+        </div>
+        <div class="p-6 flex flex-col items-center justify-center">
+          <div class="w-full max-w-[260px]">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ฝั่งขวา (8 คอลัมน์): ตารางรายการทั้งหมด -->
+      <div class="lg:col-span-8 section-card rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
+        <!-- Header ของตาราง + ช่องค้นหาและตัวกรอง -->
+        <div class="px-5 py-4 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+            รายการเคลื่อนไหวทั้งหมด
+          </h2>
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 sm:w-52">
+              <span class="absolute left-3 top-2 text-xs text-slate-400">🔍</span>
+              <input id="searchInput" type="text" placeholder="ค้นหารายการ, หมวดหมู่..." oninput="renderTable()"
+                class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none" />
+            </div>
+            <select id="typeFilter" onchange="renderTable()"
+              class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-sky-500 outline-none cursor-pointer">
+              <option value="all">แสดงทั้งหมด</option>
+              <option value="รายจ่าย">เฉพาะรายจ่าย</option>
+              <option value="รายรับ">เฉพาะรายรับ</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- เนื้อหาตาราง -->
+        <div class="overflow-x-auto max-h-[450px] overflow-y-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead class="bg-sky-50/70 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 sticky top-0 z-10 text-xs uppercase tracking-wider border-b border-slate-200/80 dark:border-slate-700">
+              <tr>
+                <th class="py-3 px-4 font-semibold">วันที่</th>
+                <th class="py-3 px-4 font-semibold">รายการ</th>
+                <th class="py-3 px-4 font-semibold">หมวดหมู่</th>
+                <th class="py-3 px-4 font-semibold text-right">ยอดเงิน</th>
+                <th class="py-3 px-4 font-semibold text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr>
+                <td colspan="5" class="p-12 text-center text-slate-400">
+                  <span class="text-3xl block mb-2">❄️</span>
+                  กรุณาใส่เลข Chat ID ด้านบนแล้วกดปุ่ม <b>โหลดข้อมูล</b>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Modal แก้ไขข้อมูล -->
+  <div id="editModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-700">
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800 dark:text-white flex items-center gap-2">✏️ แก้ไขรายการ</h3>
+        <button onclick="closeModal()" class="w-7 h-7 rounded-lg bg-slate-200/70 dark:bg-slate-700 hover:bg-slate-300 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs">✕</button>
+      </div>
+      
+      <input type="hidden" id="editRow" />
+      <div class="p-6 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">วันที่</label>
+          <input id="editDate" type="date" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">รายการ</label>
+          <input id="editItem" type="text" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">หมวดหมู่</label>
+            <select id="editCategory" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none">
+              <option value="อาหาร">อาหาร</option>
+              <option value="เดินทาง">เดินทาง</option>
+              <option value="ช้อปปิ้ง">ช้อปปิ้ง</option>
+              <option value="เงินเดือน/รายรับ">เงินเดือน/รายรับ</option>
+              <option value="อื่นๆ">อื่นๆ</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">ประเภท</label>
+            <select id="editType" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none">
+              <option value="รายจ่าย">รายจ่าย</option>
+              <option value="รายรับ">รายรับ</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">ยอดเงิน (บาท)</label>
+          <input id="editAmount" type="number" step="0.01" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 transition">ยกเลิก</button>
+        <button onclick="saveEdit()" class="px-5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">บันทึกการแก้ไข</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzkEAmwp8H8UGdsN410QFolGM9uScCpibUbtOzfOo03JCMeuH1z3O4eYh7h7K3C5-2Z-A/exec";
+
+    let allData = [];
+    let chartInstance = null;
+
+    // จัดการธีม สว่าง / มืด
+    function initTheme() {
+      const savedTheme = localStorage.getItem("expense_theme");
+      if (savedTheme === "dark") {
+        document.documentElement.classList.add("dark");
+        document.getElementById("themeToggleBtn").innerText = "☀️";
+      } else {
+        document.documentElement.classList.remove("dark");
+        document.getElementById("themeToggleBtn").innerText = "🌙";
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle("dark");
+      localStorage.setItem("expense_theme", isDark ? "dark" : "light");
+      document.getElementById("themeToggleBtn").innerText = isDark ? "☀️" : "🌙";
+      if (allData.length > 0) renderChart();
+    }
+    initTheme();
+
+    window.onload = () => {
+      const savedId = localStorage.getItem("expense_chat_id");
+      if (savedId) {
+        document.getElementById("chatIdInput").value = savedId;
+        loadData();
+      }
+    };
+
+    async function loadData() {
+      const chatId = document.getElementById("chatIdInput").value.trim();
+      if (!chatId) return alert("กรุณาใส่เลข Chat ID");
+      localStorage.setItem("expense_chat_id", chatId);
+
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = `<tr><td colspan="5" class="p-10 text-center text-sky-600 dark:text-sky-400 font-medium">⏳ กำลังโหลดข้อมูล...</td></tr>`;
+
+      try {
+        const res = await fetch(`${APPS_SCRIPT_URL}?chatId=${encodeURIComponent(chatId)}`);
+        allData = await res.json();
+        allData.reverse();
+        updateSummary();
+        renderChart();
+        renderTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-10 text-center text-indigo-600 dark:text-indigo-400 font-medium">❌ โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบ Chat ID</td></tr>`;
+      }
+    }
+
+    function updateSummary() {
+      let income = 0, expense = 0;
+      allData.forEach(d => {
+        if (d.type === "รายรับ") income += Number(d.amount);
+        else expense += Number(d.amount);
+      });
+      const balance = income - expense;
+      document.getElementById("totalIncome").innerText = income.toLocaleString("th-TH", { minimumFractionDigits: 2 }) + " ฿";
+      document.getElementById("totalExpense").innerText = expense.toLocaleString("th-TH", { minimumFractionDigits: 2 }) + " ฿";
+      
+      const balanceEl = document.getElementById("totalBalance");
+      balanceEl.innerText = balance.toLocaleString("th-TH", { minimumFractionDigits: 2 }) + " ฿";
+      balanceEl.className = `text-2xl lg:text-3xl font-bold mt-2.5 ${balance < 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-800 dark:text-white'}`;
+    }
+
+    function renderChart() {
+      const catMap = {};
+      allData.filter(d => d.type === "รายจ่าย").forEach(d => {
+        catMap[d.category] = (catMap[d.category] || 0) + Number(d.amount);
+      });
+
+      const isDark = document.documentElement.classList.contains("dark");
+      const ctx = document.getElementById("categoryChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      // ชุดสีโทนเย็น (Cool Tones Palette) สำหรับกราฟ
+      const coolPalette = ["#0ea5e9", "#0d9488", "#6366f1", "#06b6d4", "#3b82f6", "#64748b"];
+
+      chartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(catMap),
+          datasets: [{
+            data: Object.values(catMap),
+            backgroundColor: coolPalette,
+            borderWidth: 2,
+            borderColor: isDark ? "#0f172a" : "#ffffff",
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          cutout: "66%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                color: isDark ? "#cbd5e1" : "#334155",
+                padding: 14,
+                usePointStyle: true,
+                font: { size: 12 }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function getCategoryBadge(category) {
+      const coolBadges = {
+        "อาหาร": "bg-cyan-50 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800",
+        "เดินทาง": "bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-200 dark:border-sky-800",
+        "ช้อปปิ้ง": "bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+        "เงินเดือน/รายรับ": "bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-200 dark:border-teal-800"
+      };
+      const cls = coolBadges[category] || "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+      return `<span class="px-2.5 py-0.5 text-xs font-semibold rounded-md border ${cls}">${category}</span>`;
+    }
+
+    function renderTable() {
+      const search = document.getElementById("searchInput").value.toLowerCase();
+      const typeFilter = document.getElementById("typeFilter").value;
+      const tbody = document.getElementById("tableBody");
+
+      const filtered = allData.filter(d => {
+        const matchType = typeFilter === "all" || d.type === typeFilter;
+        const matchSearch = d.item.toLowerCase().includes(search) || d.category.toLowerCase().includes(search);
+        return matchType && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-10 text-center text-slate-400">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(d => `
+        <tr class="hover:bg-sky-50/60 dark:hover:bg-slate-800/60 transition">
+          <td class="py-3 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap text-xs font-medium">${d.date}</td>
+          <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">${d.item}</td>
+          <td class="py-3 px-4 whitespace-nowrap">${getCategoryBadge(d.category)}</td>
+          <td class="py-3 px-4 text-right font-bold whitespace-nowrap ${d.type === 'รายรับ' ? 'text-teal-600 dark:text-teal-400' : 'text-indigo-600 dark:text-indigo-400'}">
+            ${d.type === 'รายรับ' ? '+' : '-'}${Number(d.amount).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿
+          </td>
+          <td class="py-3 px-4 text-center whitespace-nowrap space-x-1">
+            <button onclick="openEdit(${d.row})" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 hover:bg-sky-100 border border-sky-200 dark:border-sky-800 transition cursor-pointer">แก้ไข</button>
+            <button onclick="deleteRow(${d.row})" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-100 hover:text-indigo-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">ลบ</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function openEdit(rowNum) {
+      const item = allData.find(d => d.row === rowNum);
+      if (!item) return;
+      document.getElementById("editRow").value = item.row;
+      document.getElementById("editDate").value = item.date;
+      document.getElementById("editItem").value = item.item;
+      document.getElementById("editCategory").value = item.category;
+      document.getElementById("editType").value = item.type;
+      document.getElementById("editAmount").value = item.amount;
+      document.getElementById("editModal").classList.remove("hidden");
+      document.getElementById("editModal").classList.add("flex");
+    }
+
+    function closeModal() {
+      document.getElementById("editModal").classList.add("hidden");
+      document.getElementById("editModal").classList.remove("flex");
+    }
+
+    async function saveEdit() {
+      const chatId = document.getElementById("chatIdInput").value.trim();
+      const payload = {
+        webAction: "edit",
+        chatId: chatId,
+        row: document.getElementById("editRow").value,
+        date: document.getElementById("editDate").value,
+        item: document.getElementById("editItem").value,
+        category: document.getElementById("editCategory").value,
+        type: document.getElementById("editType").value,
+        amount: document.getElementById("editAmount").value
+      };
+      closeModal();
+      await sendWebAction(payload);
+    }
+
+    async function deleteRow(rowNum) {
+      if (!confirm("ยืนยันการลบรายการนี้ใช่ไหม?")) return;
+      const chatId = document.getElementById("chatIdInput").value.trim();
+      await sendWebAction({ webAction: "delete", chatId: chatId, row: rowNum });
+    }
+
+    async function sendWebAction(payload) {
+      await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        body: JSON.stringify(payload)
+      });
+      setTimeout(loadData, 1000);
+    }
+  </script>
+</body>
+</html>
